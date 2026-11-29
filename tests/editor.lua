@@ -1046,6 +1046,50 @@ return function(T)
     expect(seen.float_stayed, "<C-l> in a floating picker with no preview left it")
   end)
 
+  -- A click on the tree's list from Insert mode leaves Insert mode before it
+  -- lands, as the click is mapped in the buffer it starts from; a click on
+  -- the tree's input field or in the code is left as it is
+  -- (lua/plugins/snacks-explorer.lua). Headless there is no mouse, so where it
+  -- points is given and what the mapping hands on is read.
+  check("explorer: a click on the tree's list from Insert mode leaves Insert mode", function()
+    local dir = temp_dir()
+    T.write(dir .. "/a.c", { "int x;" })
+    local getmousepos = vim.fn.getmousepos
+    local seen = {}
+    local explorer
+    local ok, err = pcall(function()
+      vim.api.nvim_set_current_dir(dir)
+      vim.cmd.edit(dir .. "/a.c")
+      local code = vim.api.nvim_get_current_win()
+      Snacks.explorer()
+      vim.wait(2000, function()
+        explorer = Snacks.picker.get({ source = "explorer" })[1]
+        return explorer and explorer:current() ~= nil
+      end, 20)
+      local click = vim.fn.maparg("<LeftMouse>", "i", false, true).callback
+      local function on(win)
+        vim.fn.getmousepos = function()
+          return { winid = win, wincol = 1, winrow = 1 }
+        end
+        return click()
+      end
+      seen.list = on(explorer.list.win.win)
+      seen.input = on(explorer.input.win.win)
+      seen.code = on(code)
+    end)
+    vim.fn.getmousepos = getmousepos
+    if explorer and not explorer.closed then
+      explorer:close()
+    end
+    reset_editor()
+    expect(ok, tostring(err))
+    expect(seen.list == "<Esc><LeftMouse>", "on the list: " .. tostring(seen.list))
+    expect(
+      seen.input == "<LeftMouse>" and seen.code == "<LeftMouse>",
+      ("on the input field %s, in the code %s"):format(seen.input, seen.code)
+    )
+  end)
+
   -- The file tree follows the file shown in the code: switched to a file in a
   -- folder not yet open, the tree opened the folder and left its cursor rows
   -- away. <leader>fl brings it back to the file after the tree was scrolled.

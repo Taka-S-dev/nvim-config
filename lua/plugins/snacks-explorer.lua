@@ -11,6 +11,21 @@
 -- root is a split, and `layout:update()` only repositions the floats inside it.
 local MIN, MAX = 15, 120
 
+-- A click on the tree's list from Insert mode leaves Insert mode first, so
+-- the click moves in the list as it does from Normal mode. The mapping of a
+-- click runs in the buffer the click starts from, before the click moves the
+-- cursor: leaving Insert mode on WinEnter came too late. A click on the
+-- tree's input field, or anywhere else, is left as it is.
+vim.keymap.set("i", "<LeftMouse>", function()
+  local win = vim.fn.getmousepos().winid
+  for _, picker in ipairs(Snacks.picker.get({ source = "explorer" })) do
+    if not picker.closed and picker.list and picker.list.win.win == win then
+      return "<Esc><LeftMouse>"
+    end
+  end
+  return "<LeftMouse>"
+end, { expr = true, desc = "Leave Insert when clicking the explorer list" })
+
 local function set_width(picker, width)
   local layout = picker.layout
   width = math.min(MAX, math.max(MIN, width))
