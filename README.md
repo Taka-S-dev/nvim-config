@@ -360,6 +360,7 @@ $env:LOCALAPPDATA\nvim\
 │   │   │   ├── c_outline.lua    # C ファイルの関数・呼び出し・マクロ・プロトタイプを構文から読む
 │   │   │   ├── enclosing.lua    # ある行を囲む関数の名前を、言語を問わず treesitter で取る
 │   │   │   ├── sidebar.lua      # 脇のパネル(ピン、コールツリー、ジャンプスタック、光らせた単語、SVN のログ)が共有する配置と部品
+│   │   │   ├── scrollbar.lua    # マスで描くスクロールバーの色とつまみの位置
 │   │   │   └── activity.lua     # 裏で動いている処理をステータスラインに出す
 │   │   ├── gtags\
 │   │   │   ├── init.lua    # 定義ジャンプ・ピーク・検索・索引作り (<leader>j*)。キーは plugins\gtags.lua
@@ -391,7 +392,7 @@ $env:LOCALAPPDATA\nvim\
 │   │   ├── c_macros.lua    # C のマクロと enum の値を、使っている所で色分けする
 │   │   ├── words.lua       # 複数の単語を色分けして光らせる (<leader>hh)
 │   │   ├── line_marks.lua  # 行の背景に色を付けて目印にする (<leader>hl)
-│   │   ├── overview.lua    # 右端の帯に、目印・検索・変更の位置を出す (<leader>uM)
+│   │   ├── overview.lua    # 右端の帯に、スクロールバーと、目印・検索・変更の位置を出す (<leader>uM)
 │   │   ├── selection_matches.lua # 選んだ文字列と同じものを、選んでいる間だけ光らせる
 │   │   ├── cursor_word.lua # カーソルの単語と同じものを、止めている間だけ光らせる
 │   │   ├── explorer_menu.lua # ファイルツリーの右クリックメニュー(パスのコピーなど)

@@ -422,9 +422,21 @@ return function(T)
       seen.word = strip[row(300)]
       seen.search = strip[row(100)]
       seen.mark = strip[row(50)]
-      seen.cursor = strip[1][1]
-      seen.top = strip[2][1]
+      seen.top = strip[1][1] .. " " .. strip[2][1]
       seen.plain = strip[row(250)]
+      -- In a window without the cursor, the bar is fainter and the marks
+      -- the same.
+      vim.cmd("split")
+      local other = overview.strip(win)
+      local function other_row(line)
+        return math.min(#other - 1, math.floor((line - 1) * #other / 400)) + 1
+      end
+      seen.other_top = other[1][1]
+      seen.other_plain = other[other_row(250)][1]
+      seen.other_word = other[other_row(300)][2]
+      vim.cmd("close")
+      vim.api.nvim_set_current_win(win)
+      strip = overview.strip(win)
       -- A click on the row of the word goes to its line.
       local mousepos = vim.fn.getmousepos
       vim.fn.getmousepos = function()
@@ -468,21 +480,19 @@ return function(T)
       at(top + row(100) - 1)
       seen.released = line_after("<LeftDrag>")
       vim.fn.getmousepos = mousepos
-      -- The colours follow those they are taken from, changed with no event:
-      -- read once, the track kept a passing colour.
+      -- The colours follow the background of the text, changed with no
+      -- event: read once, the track kept a passing colour.
       local function bg(name)
         return vim.api.nvim_get_hl(0, { name = name, link = false }).bg
       end
-      local cursorline = vim.api.nvim_get_hl(0, { name = "CursorLine" })
-      local number = vim.api.nvim_get_hl(0, { name = "CursorLineNr" })
-      vim.api.nvim_set_hl(0, "CursorLine", { bg = 0x123456 })
-      vim.api.nvim_set_hl(0, "CursorLineNr", { fg = 0x654321 })
+      local normal = vim.api.nvim_get_hl(0, { name = "Normal" })
+      local rail = bg("OverviewTrack")
+      vim.api.nvim_set_hl(0, "Normal", vim.tbl_extend("force", normal, { bg = 0x123456 }))
       overview.strip(win)
-      seen.follows = bg("OverviewTrack") == 0x123456
-        and bg("OverviewCursor") == 0x654321
-        and bg("OverviewView") ~= 0x123456
-      vim.api.nvim_set_hl(0, "CursorLine", cursorline)
-      vim.api.nvim_set_hl(0, "CursorLineNr", number)
+      seen.follows = bg("OverviewMarkerTrack") == 0x123456
+        and bg("OverviewTrack") ~= rail
+        and bg("OverviewView") ~= bg("OverviewTrack")
+      vim.api.nvim_set_hl(0, "Normal", normal)
       key("<leader>uM")()
       seen.put_away = overview.strip(win) == nil
       key("<leader>uM")()
@@ -493,25 +503,53 @@ return function(T)
     require("taka.words").clear()
     reset_editor()
     expect(ok, tostring(err))
-    expect(vim.deep_equal(seen.line, { "Overviewline", "Overviewline" }), "a line marked: " .. vim.inspect(seen.line))
+    expect(seen.line and seen.line[2] == "Overviewline", "a line marked: " .. vim.inspect(seen.line))
     expect(seen.word and seen.word[2] == "OverviewWord1", "a word lit: " .. vim.inspect(seen.word))
     expect(seen.search and seen.search[2] == "Overviewsearch", "the search: " .. vim.inspect(seen.search))
-    expect(seen.top == "OverviewView", "the part in view: " .. tostring(seen.top))
-    expect(seen.cursor == "OverviewCursor", "the cursor's row: " .. tostring(seen.cursor))
+    expect(seen.top == "OverviewView OverviewView", "the thumb at the top: " .. tostring(seen.top))
+    expect(
+      seen.other_top == "OverviewViewInactive"
+        and seen.other_plain == "OverviewTrackInactive"
+        and seen.other_word == "OverviewWord1",
+      ("another window: %s, %s, %s"):format(seen.other_top, seen.other_plain, seen.other_word)
+    )
     expect(seen.mark and seen.mark[2] == "Overviewmark", "a mark set with m: " .. vim.inspect(seen.mark))
     expect(
-      vim.deep_equal(seen.plain, { "OverviewTrack", "OverviewTrack" }),
+      vim.deep_equal(seen.plain, { "OverviewTrack", "OverviewMarkerTrack" }),
       "a row of nothing: " .. vim.inspect(seen.plain)
     )
     expect(seen.click == 300, "a click on the word's row goes to " .. tostring(seen.click))
     expect(seen.put_away and seen.back, "<leader>uM did not put it away and back")
-    expect(seen.follows, "the strip's colours did not follow CursorLine and CursorLineNr")
+    expect(seen.follows, "the strip's colours did not follow the background of the text")
     expect(seen.pressed == 300, "a press on the strip went to " .. tostring(seen.pressed))
     expect(
       seen.dragged == seen.dragged_want and seen.below == seen.below_want,
       ("dragged to %s and %s, not %s and %s"):format(seen.dragged, seen.below, seen.dragged_want, seen.below_want)
     )
     expect(seen.released == seen.below, "a drag after letting go moved to " .. tostring(seen.released))
+  end)
+
+  -- The thumb of the strip's scroll bar: its size goes by the share of the
+  -- file a window as tall holds, at least 2 rows (1 in a window of one row)
+  -- and at most the whole bar, and it does not shrink at the end of the
+  -- file, where it rests at the foot of the bar.
+  check("overview: the thumb of the scroll bar, its size and its place", function()
+    local thumb = require("taka.lib.scrollbar").thumb
+    local function at(...)
+      return table.concat({ thumb(...) }, ",")
+    end
+    local seen = {
+      top = at(20, 400, 1),
+      middle = at(20, 400, 191),
+      foot = at(20, 400, 381),
+      past = at(20, 400, 400),
+      short = at(20, 10, 1),
+      half = at(20, 40, 1),
+      one = at(1, 400, 1),
+    }
+    local want =
+      { top = "0,2", middle = "9,2", foot = "18,2", past = "18,2", short = "0,20", half = "0,10", one = "0,1" }
+    expect(vim.deep_equal(seen, want), "thumbs: " .. vim.inspect(seen))
   end)
 
   -- dm and a letter deletes the mark m and that letter set, and dm! every

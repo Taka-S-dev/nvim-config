@@ -3,20 +3,24 @@
 -- window's height, as the strip of a diff is drawn (lua/taka/diff/map.lua).
 -- <leader>uM shows the strips and puts them away.
 --
---   left cell   the part of the file the window shows, in the colour of a
---               selection; the cursor's line, bright; the changes git or
---               svn sees, in their colours
+--   left cell   a scroll bar: a faint rail, and a grey thumb over the part
+--               of the file the window shows, never broken by a mark
+--               (lua/taka/lib/scrollbar.lua)
 --   right cell  the strongest mark on those lines, in its own colour:
---               a line marked (<leader>hl, both cells), a word lit
---               (<leader>hh), a mark (ma), what the search finds, a pin, a
---               step of the trace, a debug line, an error, a warning
+--               a line marked (<leader>hl), a word lit (<leader>hh), a
+--               mark (ma), what the search finds, a pin, a step of the
+--               trace, a debug line, an error, a warning; else the change
+--               git or svn sees there
 --
 -- A click on the strip goes there. A map of the code drawn small, in dots,
 -- read the same all the way down a file of C, and showed none of these.
 local M = {}
 
+local scrollbar = require("taka.lib.scrollbar")
+
 local ns = vim.api.nvim_create_namespace("config_overview")
-local WIDTH = 2
+local THUMB_WIDTH = 1
+local WIDTH = THUMB_WIDTH + 1
 -- A column left clear at the edge, as the diff's strip has, so that a click
 -- meant for the border between two windows does not jump.
 local GAP = 1
@@ -70,12 +74,17 @@ local function cell(name, source, attr)
   return group
 end
 
+-- The bar in the window with the cursor, and fainter in the others: there
+-- the thumb a little over halfway from the background to its grey, with no
+-- rail. The right cell with no mark is the background of the text, so the
+-- marks stand on nothing but it.
 local function colours()
-  put("OverviewTrack", { link = "CursorLine" })
-  -- The part in view in the colour of a selection: halfway to the grey of a
-  -- comment, it was hardly told from the track.
-  put("OverviewView", { link = "Visual" })
-  put("OverviewCursor", { bg = colour("CursorLineNr", "fg") })
+  local rail, thumb, background = scrollbar.colours()
+  put("OverviewTrack", { bg = rail })
+  put("OverviewView", { bg = thumb })
+  put("OverviewTrackInactive", { bg = background })
+  put("OverviewViewInactive", { bg = scrollbar.blend(thumb, background, 0.55) })
+  put("OverviewMarkerTrack", { bg = background })
 end
 
 -- The lines `pattern` (a Vim pattern) is found on in `buf`, as a set.
@@ -226,34 +235,23 @@ local function draw(win)
   for _, change in ipairs(changes) do
     left[row_of(change.line)] = change.kind
   end
-  local top, bottom = vim.fn.line("w0", win), vim.fn.line("w$", win)
-  local cursor = row_of(vim.api.nvim_win_get_cursor(win)[1])
-  strip.cursor = cursor
+  local thumb_top, thumb_size = scrollbar.thumb(height, total, vim.fn.line("w0", win))
   local lines = {}
   for _ = 1, height do
     lines[#lines + 1] = (" "):rep(WIDTH)
   end
   vim.api.nvim_buf_set_lines(strip.buf, 0, -1, false, lines)
   vim.api.nvim_buf_clear_namespace(strip.buf, ns, 0, -1)
+  local active = win == vim.api.nvim_get_current_win()
+  local view_group = active and "OverviewView" or "OverviewViewInactive"
+  local track_group = active and "OverviewTrack" or "OverviewTrackInactive"
   for row = 0, height - 1 do
-    local first = math.floor(row * total / height) + 1
-    local last = math.max(first, math.floor((row + 1) * total / height))
-    local track = (first <= bottom and last >= top) and "OverviewView" or "OverviewTrack"
+    local track = (row >= thumb_top and row < thumb_top + thumb_size) and view_group or track_group
     local change = left[row]
     local mark = right[row]
-    -- A line marked takes both cells: in the yellow of the first word lit too,
-    -- it was told from a word only by being as wide.
-    local left_group = change and cell("Git" .. change, GIT[change] or "GitSignsChange", "fg") or track
-    if mark and mark.kind == "line" then
-      left_group = cell("line", "LineMarkNr", "fg")
-    end
-    -- Where the cursor is, over all else in the left cell, so a mark's place
-    -- is told against it: above, below, or this row.
-    if row == cursor then
-      left_group = "OverviewCursor"
-    end
-    vim.api.nvim_buf_set_extmark(strip.buf, ns, row, 0, { end_col = 1, hl_group = left_group })
-    local group = track
+    vim.api.nvim_buf_set_extmark(strip.buf, ns, row, 0, { end_col = THUMB_WIDTH, hl_group = track })
+    -- A mark over the change git or svn sees on its lines.
+    local group = change and cell("Git" .. change, GIT[change] or "GitSignsChange", "fg") or "OverviewMarkerTrack"
     if mark and mark.kind == "word" then
       group = cell("Word" .. mark.extra, "Word" .. mark.extra, "bg")
     elseif mark then
@@ -263,7 +261,7 @@ local function draw(win)
         end
       end
     end
-    vim.api.nvim_buf_set_extmark(strip.buf, ns, row, 1, { end_col = WIDTH, hl_group = group })
+    vim.api.nvim_buf_set_extmark(strip.buf, ns, row, THUMB_WIDTH, { end_col = WIDTH, hl_group = group })
   end
 end
 
@@ -354,6 +352,7 @@ vim.api.nvim_create_autocmd("ColorScheme", {
 vim.api.nvim_create_autocmd({
   "BufWinEnter",
   "WinEnter",
+  "WinLeave",
   "TabEnter",
   "WinScrolled",
   "WinResized",
@@ -371,24 +370,14 @@ vim.api.nvim_create_autocmd("WinClosed", {
     close(tonumber(event.match))
   end,
 })
--- n, N, * and # search without an event of their own, and m sets a mark
--- without one; the strip follows on the next move of the cursor. It is drawn
--- again then only when something it shows has changed: the search, or the
--- row of the strip the cursor is on.
+-- n, N, * and # search without an event of their own; the strip follows on
+-- the next move of the cursor, drawn again only when the search has changed.
+-- m sets a mark without one either, which CursorHold brings.
 vim.api.nvim_create_autocmd("CursorMoved", {
   group = group,
   callback = function()
     local key = vim.v.hlsearch .. vim.fn.getreg("/")
-    local win = vim.api.nvim_get_current_win()
-    local strip = strips[win]
-    local moved = false
-    if strip then
-      local height = vim.api.nvim_win_get_height(win)
-      local total = math.max(vim.api.nvim_buf_line_count(0), 1)
-      local row = math.min(height - 1, math.floor((vim.fn.line(".") - 1) * height / total))
-      moved = row ~= strip.cursor
-    end
-    if key ~= M.last_search or moved then
+    if key ~= M.last_search then
       M.last_search = key
       soon()
     end
