@@ -822,24 +822,53 @@ return function(T)
     end
   end)
 
-  -- The terminal of <C-/>, hidden and shown again, came back at four tenths of
-  -- the editor whatever height it had been given
-  -- (lua/plugins/snacks-terminal.lua).
-  check("terminal: shown again at the height it was hidden at", function()
-    local term = Snacks.terminal.open(nil, { cwd = vim.fn.getcwd() })
-    local first = vim.api.nvim_win_get_height(term.win)
-    vim.api.nvim_win_set_height(term.win, 7)
-    term:hide()
-    term:show()
-    local again = term.win and vim.api.nvim_win_is_valid(term.win) and vim.api.nvim_win_get_height(term.win)
-    term:close()
+  -- The terminal of <C-/> opens at the right; <leader>fP moves it to the
+  -- bottom and back, its shell running on. Shown again, it has the width or
+  -- the height it was hidden at, the two kept apart: it came back at four
+  -- tenths of the editor whatever size it had been given
+  -- (lua/taka/terminal_layout.lua). Nothing of it is left in the command line.
+  check("terminal: at the right or the bottom, shown again at the size it was hidden at", function()
+    local layout = require("taka.terminal_layout")
+    local cmdheight = vim.o.cmdheight
+    local seen = {}
+    local ok, err = pcall(function()
+      local term = Snacks.terminal.open(nil, { cwd = vim.fn.getcwd() })
+      seen.right = vim.api.nvim_win_get_position(term.win)[2] > 0
+        and vim.api.nvim_win_get_height(term.win) > vim.o.lines / 2
+      seen.first = vim.api.nvim_win_get_width(term.win)
+      vim.api.nvim_win_set_width(term.win, 30)
+      term:hide()
+      term:show()
+      seen.width = vim.api.nvim_win_get_width(term.win)
+      local buf, job = term.buf, vim.b[term.buf].terminal_job_id
+      layout.set("bottom")
+      seen.bottom = term:win_valid()
+        and vim.api.nvim_win_get_position(term.win)[1] > 0
+        and vim.api.nvim_win_get_width(term.win) == vim.o.columns
+      seen.running = term.buf == buf and vim.fn.jobwait({ job }, 0)[1] == -1
+      vim.api.nvim_win_set_height(term.win, 7)
+      term:hide()
+      term:show()
+      seen.height = vim.api.nvim_win_get_height(term.win)
+      layout.set("right")
+      seen.width_again = term:win_valid() and vim.api.nvim_win_get_width(term.win)
+      term:close()
+    end)
+    layout.set("right")
     -- The terminal starts insert mode as it is entered; the checks after this
     -- one press keys in normal mode.
     vim.cmd.stopinsert()
     vim.wait(100)
     reset_editor()
-    expect(first ~= 7, "the terminal opened at 7 rows already")
-    expect(again == 7, "shown again at " .. tostring(again) .. " rows")
+    seen.cmdheight = vim.o.cmdheight
+    vim.o.cmdheight = cmdheight
+    expect(ok, tostring(err))
+    expect(seen.right, "the terminal did not open at the right")
+    expect(seen.first ~= 30 and seen.width == 30, ("width %s, then %s"):format(seen.first, seen.width))
+    expect(seen.bottom and seen.running, ("at the bottom %s, running %s"):format(seen.bottom, seen.running))
+    expect(seen.height == 7, "shown again at the bottom at " .. tostring(seen.height) .. " rows")
+    expect(seen.width_again == 30, "back at the right at " .. tostring(seen.width_again) .. " columns")
+    expect(seen.cmdheight == cmdheight, "the command line was left " .. seen.cmdheight .. " rows tall")
   end)
 
   -- The right click on the file tree opens a menu for the file clicked, its

@@ -393,6 +393,8 @@ $env:LOCALAPPDATA\nvim\
 │   │   ├── words.lua       # 複数の単語を色分けして光らせる (<leader>hh)
 │   │   ├── line_marks.lua  # 行の背景に色を付けて目印にする (<leader>hl)
 │   │   ├── overview.lua    # 右端の帯に、スクロールバーと、目印・検索・変更の位置を出す (<leader>uM)
+│   │   ├── terminal_layout.lua # <C-/> の端末の置き場所(右 / 下)と、隠したときの大きさ
+│   │   ├── snacks_split_size.lua # 脇の窓の高さを揃えるのを、縦に並んでいるときだけにする
 │   │   ├── selection_matches.lua # 選んだ文字列と同じものを、選んでいる間だけ光らせる
 │   │   ├── cursor_word.lua # カーソルの単語と同じものを、止めている間だけ光らせる
 │   │   ├── explorer_menu.lua # ファイルツリーの右クリックメニュー(パスのコピーなど)
@@ -412,7 +414,7 @@ $env:LOCALAPPDATA\nvim\
 │       ├── svn.lua         # SVN: 変更行の印 (vim-signify、svn のみ) と <leader>v のキー
 │       ├── snacks-grep.lua # grep とファイル検索にタブの範囲を効かせる
 │       ├── snacks-scroll.lua # 差分の窓ではなめらかスクロールを切る
-│       ├── snacks-terminal.lua # <C-/> の端末を、閉じたときの高さで開き直す
+│       ├── snacks-terminal.lua # <C-/> の端末を右か下に置く (<leader>fP)。中身は taka\terminal_layout.lua
 │       ├── markdown.lua    # Markdown を画面上で整形表示 (render-markdown.nvim)
 │       └── treesitter.lua  # 追加パーサ
 ├── skills\                # この設定の機能を AI エージェントから使うスキル (skills\README.md)
