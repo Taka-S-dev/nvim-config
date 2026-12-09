@@ -4,12 +4,14 @@
 -- a block comment looked for the star; the word had to be found in the code
 -- first.
 --
--- Every definition GTAGS knows is read once, and the picker narrows them as
--- <leader>ff narrows files: the words typed, split at spaces, must all be in
--- the name, in any order and loosely, so bio ssl finds BIO_f_ssl; in lower
--- case they match any case, with a capital only that one ('smartcase').
--- global itself lists names only by how they begin, so bio ssl found nothing
--- when the list asked it for each letter typed.
+-- Every definition GTAGS knows is read once, and the picker narrows them:
+-- the words typed, split at spaces, must each be in the name as typed, in any
+-- order, so bio ssl finds BIO_f_ssl and ssl_bio_new; in lower case they match
+-- any case, with a capital only that one ('smartcase'). Matched loosely, as
+-- <leader>ff matches files, a word's letters anywhere in the name, pas open
+-- found 268 names in openssl, AES_COMPACT_IN_INNER_ROUNDS first. global itself
+-- lists names only by how they begin, so bio ssl found nothing when the list
+-- asked it for each letter typed.
 --
 -- Each definition is a row of its own, with its file and line beside the name
 -- and the lines around it in the preview, so a name defined in two files, as
@@ -131,6 +133,7 @@ function M.pick(kind, title, on_name)
     format = format,
     preview = preview,
     matcher = {
+      fuzzy = false,
       on_match = function(matcher, item)
         if item.name == vim.trim(matcher.pattern) then
           item.score = item.score + EXACT

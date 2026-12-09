@@ -407,11 +407,12 @@ return function(T)
     expect(seen.gtags == nil, "a file named gtags made a root: " .. tostring(seen.gtags))
   end)
 
-  -- The list of names is narrowed as <leader>ff narrows files: words split
-  -- at spaces must all be in the name, in any order, so bio ssl finds
-  -- BIO_f_ssl; lower case matches any case and a capital only that one. The
-  -- name typed whole comes first. global lists names only by how they begin,
-  -- and bio ssl found nothing.
+  -- The list of names is narrowed by words split at spaces, each in the name
+  -- as typed and in any order, so bio ssl finds BIO_f_ssl; lower case matches
+  -- any case and a capital only that one. A name with the letters of a word
+  -- only strewn about is left out: matched loosely, pas open listed hundreds
+  -- of names in openssl. The name typed whole comes first. global lists names
+  -- only by how they begin, and bio ssl found nothing.
   check("gtags: the list of names takes words in any order, case aside unless a capital", function()
     need("gtags", "global")
     local dir = temp_dir()
@@ -422,6 +423,7 @@ return function(T)
       "int BIO_f_ssl(void) { return 4; }",
       "int ssl_to_bio(void) { return 5; }",
       "int other(void) { return 6; }",
+      "int sub_sel(void) { return 8; }",
     })
     run({ "gtags" }, dir)
     local seen = {}
@@ -432,6 +434,7 @@ return function(T)
         return picker:count() > 0 and not picker:is_active()
       end, 20)
       seen.all = picker:count()
+      seen.strewn = type_name(picker, "ssl")
       seen.lower = type_name(picker, "ssl_new")
       seen.capital = type_name(picker, "SSL_new")
       seen.words = type_name(picker, "bio ssl")
@@ -454,8 +457,12 @@ return function(T)
       table.sort(list)
       return list
     end
-    expect(seen.all == 6, "names listed at the start: " .. tostring(seen.all))
-    expect(seen.after == 7, "names listed after the index was built again: " .. tostring(seen.after))
+    expect(seen.all == 7, "names listed at the start: " .. tostring(seen.all))
+    expect(seen.after == 8, "names listed after the index was built again: " .. tostring(seen.after))
+    expect(
+      seen.strewn and #seen.strewn == 5 and not vim.list_contains(seen.strewn, "sub_sel"),
+      "ssl listed " .. vim.inspect(seen.strewn)
+    )
     expect(
       seen.lower and seen.lower[1] == "ssl_new" and vim.list_contains(seen.lower, "SSL_new"),
       "ssl_new listed " .. vim.inspect(seen.lower)
