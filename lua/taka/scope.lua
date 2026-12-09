@@ -1,6 +1,8 @@
 -- What each tab page searches: a folder and kinds of file, `ssl/` and `*.c`
 -- say, that every grep (<leader>sg, <leader>/, <leader>sw) and every file
--- search (<leader>ff) opened in that tab keeps to, chosen and changed at will:
+-- search (<leader>ff) opened in that tab keeps to, and the list of names a
+-- name is typed into for GTAGS the folder (lua/taka/gtags/names.lua), chosen
+-- and changed at will:
 -- one tab can read a module while another searches the whole project. A
 -- folder narrowed to, or options typed after ` -- `, lasted one search, and
 -- were chosen or typed again each time.
@@ -180,6 +182,48 @@ function M.reopen(source, search)
   return Snacks.picker.grep({ search = search })
 end
 
+-- How the search `picker` is opened again once its scope has changed, given
+-- what was typed: as the search says, where it says (the list of names), else
+-- as a file search or a grep.
+function M.reopener(picker)
+  if picker.opts.reopen then
+    return picker.opts.reopen
+  end
+  local source = picker.opts.source == "files" and "files" or "grep"
+  return function(search)
+    M.reopen(source, search)
+  end
+end
+
+-- The keys of the scope, named under the frame of `picker` that carries its
+-- title: they were found only in the help. In the grey of comments and at the
+-- right, so that the frame stays quiet; the keys in pills drew the eye from
+-- the list. `keys` is what to name, "Alt+. folder  Alt+e kinds" say. Alt+b is
+-- named always, so that it is known, and with what it puts back while that
+-- differs from now: named only then, it was not seen to exist.
+function M.show_keys(picker, keys)
+  local last = M.last_text()
+  local text = " " .. keys .. "  Alt+b last" .. (last and (": " .. last) or "") .. " "
+  local footer = { { text, "SnacksPickerComment" } }
+  local wins = { picker.layout.root }
+  vim.list_extend(wins, vim.tbl_values(picker.layout.wins))
+  vim.list_extend(wins, vim.tbl_values(picker.layout.box_wins))
+  for _, win in ipairs(wins) do
+    local tpl = win.meta.title_tpl or win.opts.title
+    if type(tpl) == "string" and tpl:find("{title}", 1, true) and win:valid() and win:has_border() then
+      win.opts.footer, win.opts.footer_pos = footer, "right"
+      vim.api.nvim_win_set_config(win.win, { footer = footer, footer_pos = "right" })
+      return
+    end
+  end
+end
+
+-- `title` with the folder of the current tab, as the title of a grep has it.
+function M.title_with_folder(title)
+  local scope = M.get()
+  return titled(title, scope and scope.dir and { dir = scope.dir } or nil)
+end
+
 -- The last choices as they would be put back, `ssl/ *.c *.h Aa`, or nil
 -- when there are none or they are what the tab and the buttons are now.
 function M.last_text()
@@ -212,7 +256,7 @@ end
 -- and the kinds for the tab and the buttons for the grep, and the search
 -- opened again with what was typed. A folder gone since is left out.
 function M.restore(picker)
-  local source = picker.opts.source == "files" and "files" or "grep"
+  local again = M.reopener(picker)
   local search = picker.input:get()
   local last = M.last()
   if not last then
@@ -233,7 +277,7 @@ function M.restore(picker)
   end
   picker:close()
   vim.schedule(function()
-    M.reopen(source, search)
+    again(search)
   end)
 end
 

@@ -13,6 +13,11 @@
 -- lists names only by how they begin, so bio ssl found nothing when the list
 -- asked it for each letter typed.
 --
+-- The list keeps to the folder the tab searches (lua/taka/scope.lua), as a
+-- grep does, and Alt+. chooses it there too: a name found across a whole
+-- tree came from modules not being read. The kinds of file (Alt+e) are left
+-- out, which would drop the headers that define the types and the macros.
+--
 -- Each definition is a row of its own, with its file and line beside the name
 -- and the lines around it in the preview, so a name defined in two files, as
 -- openssl's ssl_servername_cb is in s_client.c and s_server.c, is told apart
@@ -40,11 +45,14 @@ local function definitions(root, output)
     local name, lnum, path, text = require("taka.lib.gtags_global").x_line(line, root, seen)
     if name then
       named[name] = true
+      local file = vim.fs.joinpath(root, path)
       rows[#rows + 1] = {
         text = name,
         name = name,
         path = path,
-        file = vim.fs.joinpath(root, path),
+        file = file,
+        -- For the folder the list keeps to, made once and not at each list.
+        lower = vim.fs.normalize(file):lower(),
         pos = { tonumber(lnum), 0 },
         source = vim.trim(text),
       }
@@ -115,23 +123,58 @@ local function jump(item)
   lookup.show("Definitions of " .. item.name, item.name, { found })
 end
 
--- Opens the list for the query `kind` (s, c, t and the rest of
--- lua/taka/gtags/lookup.lua), `title` naming it; a name chosen runs it. For
--- "g" the definition chosen is gone to, the row saying which; a name with no
--- definition recorded is looked up as <leader>jg does on a word. A key that is
--- no query of lookup.lua, the peek or the writes list, hands what to do with
--- the name as `on_name` instead.
-function M.pick(kind, title, on_name)
-  local file = vim.api.nvim_buf_get_name(0)
-  local root = require("taka.lib.gtags_global").root(file)
-  if not root then
-    return vim.notify("No GTAGS for this file. Build one with <leader>jb.", vim.log.levels.WARN)
+-- The folder the tab searches, as an absolute path ending in a slash and in
+-- lower case, or nil for the whole project.
+local function folder()
+  local scope = require("taka.scope").get()
+  if not scope or not scope.dir then
+    return nil
   end
+  local dir = vim.fs.normalize(vim.fs.abspath(scope.dir)):lower()
+  return dir:match("/$") and dir or dir .. "/"
+end
+
+-- Whether `row` is defined under `dir`; a name with no definition recorded
+-- is under none.
+local function under(row, dir)
+  return not dir or (row.lower ~= nil and row.lower:sub(1, #dir) == dir)
+end
+
+local actions = {
+  scope_folder = function(picker)
+    require("taka.grep_folder").narrow(picker)
+  end,
+  scope_back = function(picker)
+    require("taka.scope").restore(picker)
+  end,
+}
+
+local keys = {
+  ["<a-.>"] = { "scope_folder", mode = { "n", "i" } },
+  ["<a-b>"] = { "scope_back", mode = { "n", "i" } },
+}
+
+-- The list of the names under `root`, `pattern` typed in at the start; the
+-- rest as for M.pick.
+local function open(root, kind, title, on_name, pattern)
+  local dir = folder()
   return Snacks.picker({
     source = "gtags_names",
-    title = title .. ": type a name",
+    title = require("taka.scope").title_with_folder(title .. ": type a name"),
+    pattern = pattern,
     format = format,
     preview = preview,
+    actions = actions,
+    win = { input = { keys = keys }, list = { keys = keys } },
+    -- Opened again under the same root once a folder is chosen: the list of
+    -- folders, the current window then, has no GTAGS above it.
+    reopen = function(search)
+      open(root, kind, title, on_name, search)
+    end,
+    on_show = function(picker)
+      require("taka.scope").show_keys(picker, "Alt+. folder")
+      require("taka.grep_folder").read_ahead(vim.fn.getcwd())
+    end,
     matcher = {
       fuzzy = false,
       on_match = function(matcher, item)
@@ -161,7 +204,9 @@ function M.pick(kind, title, on_name)
               -- rows serve every list opened after. Given the rows themselves,
               -- a list opened again with nothing typed came up in the order of
               -- the last search, not from the top.
-              cb(setmetatable({}, { __index = row }))
+              if under(row, dir) then
+                cb(setmetatable({}, { __index = row }))
+              end
             end
           end
           if last or not async then
@@ -187,6 +232,20 @@ function M.pick(kind, title, on_name)
       end
     end,
   })
+end
+
+-- Opens the list for the query `kind` (s, c, t and the rest of
+-- lua/taka/gtags/lookup.lua), `title` naming it; a name chosen runs it. For
+-- "g" the definition chosen is gone to, the row saying which; a name with no
+-- definition recorded is looked up as <leader>jg does on a word. A key that is
+-- no query of lookup.lua, the peek or the writes list, hands what to do with
+-- the name as `on_name` instead.
+function M.pick(kind, title, on_name)
+  local root = require("taka.lib.gtags_global").root(vim.api.nvim_buf_get_name(0))
+  if not root then
+    return vim.notify("No GTAGS for this file. Build one with <leader>jb.", vim.log.levels.WARN)
+  end
+  return open(root, kind, title, on_name)
 end
 
 return M

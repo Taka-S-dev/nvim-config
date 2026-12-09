@@ -45,28 +45,6 @@ local grep_actions = vim.tbl_extend("force", actions, {
   end,
 })
 
--- The keys, named under the frame that carries the search's title: they
--- were found only in the help. In the grey of comments and at the right, so
--- that the frame stays quiet; the keys in pills drew the eye from the list.
--- Alt+b is named always, so that it is known, and with what it puts back
--- while that differs from now: named only then, it was not seen to exist.
-local function show_keys(picker)
-  local last = require("taka.scope").last_text()
-  local text = " Alt+. folder  Alt+e kinds  Alt+b last" .. (last and (": " .. last) or "") .. " "
-  local footer = { { text, "SnacksPickerComment" } }
-  local wins = { picker.layout.root }
-  vim.list_extend(wins, vim.tbl_values(picker.layout.wins))
-  vim.list_extend(wins, vim.tbl_values(picker.layout.box_wins))
-  for _, win in ipairs(wins) do
-    local tpl = win.meta.title_tpl or win.opts.title
-    if type(tpl) == "string" and tpl:find("{title}", 1, true) and win:valid() and win:has_border() then
-      win.opts.footer, win.opts.footer_pos = footer, "right"
-      vim.api.nvim_win_set_config(win.win, { footer = footer, footer_pos = "right" })
-      return
-    end
-  end
-end
-
 -- A grep finds Japanese in files in Shift-JIS too (lua/taka/grep_encoding.lua).
 local function legacy_finder(opts, ctx)
   return require("taka.grep_encoding").finder(opts, ctx)
@@ -81,7 +59,7 @@ local function source(hook)
       return grep and require("taka.grep_match").config(opts) or opts
     end,
     on_show = function(picker)
-      show_keys(picker)
+      require("taka.scope").show_keys(picker, "Alt+. folder  Alt+e kinds")
       -- The two lists read now, so that Alt+. and Alt+e show at once.
       local now = require("taka.scope").get()
       require("taka.grep_kinds").read_ahead(vim.fn.getcwd(), now and now.dir)

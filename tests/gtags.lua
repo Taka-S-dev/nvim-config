@@ -476,6 +476,74 @@ return function(T)
       "bio ssl listed " .. vim.inspect(seen.words)
     )
   end)
+
+  -- The list of names keeps to the folder the tab searches, as a grep does,
+  -- and says so in its title; opened again once Alt+. has chosen another, it
+  -- keeps what was typed. The kinds of file do not narrow it: the headers
+  -- define the types. <C-]> on a word still goes to a definition outside.
+  check("gtags: the list of names keeps to the folder the tab searches", function()
+    need("gtags", "global")
+    local dir = temp_dir()
+    write(dir .. "/a/a.c", { "int pass_open_a(void) { return 1; }" })
+    write(dir .. "/a/a.h", { "struct pass_open_t { int x; };" })
+    write(dir .. "/b/b.c", { "int pass_open_b(void) { return 2; }", "int only_in_b(void) { return 3; }" })
+    write(dir .. "/main.c", { "int main(void) { return only_in_b(); }" })
+    run({ "gtags" }, dir)
+    local seen = {}
+    local function names(picker)
+      vim.wait(5000, function()
+        return picker:count() > 0 and not picker:is_active()
+      end, 20)
+      local out = vim.tbl_map(function(item)
+        return item.text
+      end, picker:items())
+      table.sort(out)
+      return table.concat(out, " ")
+    end
+    local ok, err = pcall(function()
+      vim.api.nvim_set_current_dir(dir)
+      vim.cmd.edit(dir .. "/main.c")
+      vim.t.taka_scope = { dir = "a", exts = { "c" } }
+      local picker = require("taka.gtags.names").pick("s", "Find this symbol")
+      seen.a = names(picker)
+      seen.title = picker.title
+      -- As Alt+. does once a folder is chosen: the list closed, then opened
+      -- again with what was typed.
+      vim.t.taka_scope = { dir = "b" }
+      local reopen = picker.opts.reopen
+      picker:close()
+      reopen("pass")
+      local again
+      vim.wait(5000, function()
+        again = Snacks.picker.get({ source = "gtags_names" })[1]
+        return again ~= nil and again ~= picker
+      end, 20)
+      vim.wait(5000, function()
+        return again.matcher.pattern == "pass" and not again:is_active()
+      end, 20)
+      seen.b = table.concat(
+        vim.tbl_map(function(item)
+          return item.text
+        end, again:items()),
+        " "
+      )
+      again:close()
+      vim.t.taka_scope = { dir = "a" }
+      vim.api.nvim_win_set_cursor(0, { 1, 26 })
+      vim.fn.maparg("<C-]>", "n", false, true).callback()
+      vim.wait(2000, function()
+        return vim.fs.basename(vim.api.nvim_buf_get_name(0)) == "b.c"
+      end, 20)
+      seen.jumped = vim.fs.basename(vim.api.nvim_buf_get_name(0))
+    end)
+    require("taka.scope").clear()
+    reset_editor()
+    expect(ok, tostring(err))
+    expect(seen.a == "pass_open_a pass_open_t", "in a/: " .. tostring(seen.a))
+    expect(type(seen.title) == "string" and seen.title:find("a/", 1, true), "the title: " .. tostring(seen.title))
+    expect(seen.b == "pass_open_b", "opened again in b/ with pass typed: " .. tostring(seen.b))
+    expect(seen.jumped == "b.c", "<C-]> on a word went to " .. tostring(seen.jumped))
+  end)
   -- Each definition is a row of its own, its file and line beside the name and
   -- the lines around it in the preview, so a name defined in two files is told
   -- apart before one is chosen, and <leader>jg goes to the one chosen. A name

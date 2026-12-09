@@ -139,7 +139,7 @@ end
 function M.narrow(picker)
   local scope = require("taka.scope")
   local cwd = vim.fs.normalize(vim.fn.getcwd())
-  local source = picker.opts.source == "files" and "files" or "grep"
+  local again = scope.reopener(picker)
   local search = picker.input:get()
   local main = picker.main and vim.api.nvim_win_is_valid(picker.main) and vim.api.nvim_win_get_buf(picker.main)
   local file = main and vim.bo[main].buftype == "" and vim.api.nvim_buf_get_name(main) or ""
@@ -176,12 +176,12 @@ function M.narrow(picker)
         else
           scope.set_dir(vim.fs.relpath(cwd, path) or path)
         end
-        scope.reopen(source, search)
+        again(search)
       end,
       on_close = function()
         if not chosen then
           vim.schedule(function()
-            scope.reopen(source, search)
+            again(search)
           end)
         end
       end,
