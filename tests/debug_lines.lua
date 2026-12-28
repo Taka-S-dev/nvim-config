@@ -733,7 +733,7 @@ return function(T)
     local code, said = agent("{'add', 'a.c', '3', 'p'}")
     expect(code == 0, "add failed: " .. said)
     local want = '    fprintf(stderr, "[DBG-AI 1 p] %s:%d\\n", __FILE__, __LINE__); /* DBG-AI:p #1 */'
-    expect(said:find("a.c:4: " .. want, 1, true), "add said: " .. said)
+    expect(said:find("a.c:4: " .. want, 1, true) and not said:find("warning", 1, true), "add said: " .. said)
     local after = bytes(dir .. "/a.c")
     expect(after:find(sjis, 1, true) == 1 and after:find(want .. "\r\n", 1, true), "a.c became " .. vim.inspect(after))
     code, said = agent("{'add', 'a.c', '1'}", "x = 1;\n  y = 2;")
@@ -766,6 +766,12 @@ return function(T)
     expect(code == 0 and said:find("/* DBG-AI:q #4 */", 1, true), "the same line in another group: " .. said)
     code, said = agent("{'add', 'a.c', '0'}", "w();")
     expect(code == 0 and said:find("w(); /* DBG-AI #5 */", 1, true), "another line at the same place: " .. said)
+    -- \n written as \\n, escaped once more for a shell, prints a backslash
+    -- and an n, the lines of output run together: the line goes in, with a
+    -- warning. \n written once, as in the template above, has none.
+    code, said = agent("{'add', 'a.c', '0'}", 'printf("[{tag}] v\\\\n");')
+    expect(code == 0 and said:find('v\\\\n"); /* DBG-AI #6 */', 1, true), "a doubled \\n: " .. said)
+    expect(said:find("warning: \\\\n prints a backslash and n, not a break; write \\n for one", 1, true), said)
   end)
 
   -- clear looks in every file, and in the files known besides: the search

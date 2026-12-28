@@ -1193,6 +1193,12 @@ local function command(args)
       for i, line in ipairs(shown) do
         out(("%s:%d: %s"):format(file, row + i, line))
       end
+      -- An agent that escapes the text once more for its shell writes \\n,
+      -- and the program prints a backslash and an n, its lines run together.
+      -- Told, not refused: a backslash itself is sometimes what is wanted.
+      if text:find("\\\\n") then
+        out("warning: \\\\n prints a backslash and n, not a break; write \\n for one")
+      end
     end
     if read_only(buf, loaded_here) then
       return fail(("not put in %s: %s"):format(file, read_only(buf, loaded_here)))
