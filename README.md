@@ -414,6 +414,7 @@ $env:LOCALAPPDATA\nvim\
 │       ├── svn.lua         # SVN: 変更行の印 (vim-signify、svn のみ) と <leader>v のキー
 │       ├── snacks-grep.lua # grep とファイル検索にタブの範囲を効かせる
 │       ├── snacks-scroll.lua # 差分の窓ではなめらかスクロールを切る
+│       ├── flash.lua       # s のジャンプが、待つ間に縮んだバッファで失敗しないようにする
 │       ├── snacks-terminal.lua # <C-/> の端末を右か下に置く (<leader>fP)。中身は taka\terminal_layout.lua
 │       ├── markdown.lua    # Markdown を画面上で整形表示 (render-markdown.nvim)
 │       └── treesitter.lua  # 追加パーサ

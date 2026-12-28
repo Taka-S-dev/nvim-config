@@ -1560,4 +1560,25 @@ return function(T)
       "the bar: " .. vim.inspect(seen)
     )
   end)
+
+  -- Flash (s) looks from where it began; with the buffer shrunk below that
+  -- since and its last line empty, it put the cursor at column -1, refused at
+  -- every redraw, as in a terminal whose program redrew its screen while
+  -- Flash waited (lua/plugins/flash.lua).
+  check("flash: a search begun below the end of a buffer that shrank does not fail", function()
+    require("lazy").load({ plugins = { "flash.nvim" } })
+    local Search = require("flash.search")
+    local seen = {}
+    local ok, err = pcall(function()
+      vim.cmd("enew")
+      vim.api.nvim_buf_set_lines(0, 0, -1, false, { "one", "two", "" })
+      local search = Search.new(vim.api.nvim_get_current_win(), {})
+      search:_call({ 10, 4 }, function()
+        seen.at = vim.api.nvim_win_get_cursor(0)
+      end)
+    end)
+    reset_editor()
+    expect(ok, tostring(err))
+    expect(vim.deep_equal(seen.at, { 3, 0 }), "looked from " .. vim.inspect(seen.at))
+  end)
 end
