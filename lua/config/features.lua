@@ -26,6 +26,7 @@ require("taka.line_marks")
 key({ "n", "x" }, "<leader>hl", "taka.line_marks", "toggle", "Mark this line / take it off")
 key("n", "<leader>hj", "taka.line_marks", "jump", "Next marked line")
 key("n", "<leader>hk", "taka.line_marks", "jump", "Previous marked line", true)
+key("n", "<leader>hm", "taka.line_marks", "list", "List the marked lines")
 key("n", "<leader>hL", "taka.line_marks", "clear", "Take every line mark off")
 
 -- Where the marks of a file are, in a strip at the right edge of each window,
@@ -111,6 +112,11 @@ key("n", "<leader>dL", "taka.debug_lines", "list", "List the debug lines (search
 key("n", "<leader>dx", "taka.debug_lines", "clear", "Take debug lines out")
 key("n", "<leader>dj", "taka.debug_lines", "jump", "Go to the debug line this log line names")
 key("n", "<leader>dg", "taka.debug_lines", "set_group", "Group of the debug lines")
+
+-- Every list above, and a few of the editor's, opened from one menu with how
+-- many each holds, <leader>L (lua/taka/lists.lua).
+-- LazyVim has its changelog on this key, seldom opened: L is for lists.
+key("n", "<leader>L", "taka.lists", "open", "Lists")
 
 -- A bar to find text in the file, buttons and all, <leader>sf
 -- (lua/taka/find.lua).

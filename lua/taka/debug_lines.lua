@@ -905,6 +905,21 @@ function M.blocks(items)
   return entries
 end
 
+-- How many debug lines the project of the current buffer holds, counted as
+-- the list counts them, in the files known to hold some and the files open:
+-- nil out of a project. Read without ripgrep, so it answers at once.
+function M.count()
+  local root = root_of(0)
+  if not root then
+    return nil
+  end
+  local count
+  M.find(root, function(items)
+    count = #M.blocks(items)
+  end)
+  return count
+end
+
 -- The debug lines of the project, in a list with a preview; with
 -- `everywhere`, searched for in every file.
 function M.list(everywhere)

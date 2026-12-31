@@ -5,6 +5,7 @@
 --   <leader>hl  mark the cursor's line, or the lines selected; on a marked
 --               line, take its mark off
 --   <leader>hj  next marked line       <leader>hk  previous
+--   <leader>hm  every marked line in a list
 --   <leader>hL  take every mark off in the buffer
 --
 -- A mark moves with its line as the buffer is edited, and lasts while the
@@ -122,6 +123,37 @@ function M.jump(back)
   vim.cmd("normal! m'")
   vim.api.nvim_win_set_cursor(0, { target + 1, 0 })
   vim.cmd("normal! ^")
+end
+
+-- The marked lines of every buffer loaded, file by file, as rows of a
+-- picker: there was no list of them, only the next and the one before.
+function M.items()
+  local out = {}
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) then
+      local name = vim.api.nvim_buf_get_name(buf)
+      for _, row in ipairs(M.rows(buf)) do
+        local text = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ""
+        out[#out + 1] = {
+          buf = buf,
+          file = name ~= "" and name or nil,
+          pos = { row + 1, 0 },
+          line = text,
+          text = (name ~= "" and vim.fn.fnamemodify(name, ":t") or "[No Name]") .. " " .. text,
+        }
+      end
+    end
+  end
+  return out
+end
+
+-- <leader>hm: the marked lines in a picker, Enter going to the line.
+function M.list()
+  local items = M.items()
+  if #items == 0 then
+    return vim.notify("No lines are marked (<leader>hl marks one)")
+  end
+  Snacks.picker({ title = "Marked lines", items = items, format = "file" })
 end
 
 -- <leader>hL: every mark of the buffer taken off.

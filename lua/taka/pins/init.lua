@@ -409,6 +409,11 @@ function M.fold(root, id, collapsed)
   redraw_everything(root, id)
 end
 
+-- How many pins the project of the current buffer has.
+function M.count()
+  return #load(project_root(vim.api.nvim_buf_get_name(0)))
+end
+
 function M.list()
   local root = project_root(vim.api.nvim_buf_get_name(0))
   if #load(root) == 0 then

@@ -391,7 +391,8 @@ $env:LOCALAPPDATA\nvim\
 │   │   ├── debug_lines.lua # 目印つきのデバッグ行を入れ、一覧し、まとめて消す (<leader>di)
 │   │   ├── c_macros.lua    # C のマクロと enum の値を、使っている所で色分けする
 │   │   ├── words.lua       # 複数の単語を色分けして光らせる (<leader>hh)
-│   │   ├── line_marks.lua  # 行の背景に色を付けて目印にする (<leader>hl)
+│   │   ├── line_marks.lua  # 行の背景に色を付けて目印にする (<leader>hl、一覧は <leader>hm)
+│   │   ├── lists.lua       # 一覧を件数つきのメニューからまとめて開く (<leader>L)
 │   │   ├── overview.lua    # 右端の帯に、スクロールバーと、目印・検索・変更の位置を出す (<leader>uM)
 │   │   ├── terminal_layout.lua # <C-/> の端末の置き場所(右 / 下)と、隠したときの大きさ
 │   │   ├── snacks_split_size.lua # 脇の窓の高さを揃えるのを、縦に並んでいるときだけにする

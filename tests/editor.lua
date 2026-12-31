@@ -1581,4 +1581,81 @@ return function(T)
     expect(ok, tostring(err))
     expect(vim.deep_equal(seen.at, { 3, 0 }), "looked from " .. vim.inspect(seen.at))
   end)
+
+  -- The lists were each under a key of their own, and the marked lines had
+  -- none: <leader>L shows them all with how many each holds, and Enter opens
+  -- the list chosen (lua/taka/lists.lua).
+  check("lists: the menu counts the marked lines and opens their list", function()
+    local dir = temp_dir()
+    write(dir .. "/a.c", { "int a;", "int b;", "int c;" })
+    local seen = {}
+    local ok, err = pcall(function()
+      vim.cmd.edit(dir .. "/a.c")
+      for _, line in ipairs({ 1, 3 }) do
+        vim.api.nvim_win_set_cursor(0, { line, 0 })
+        require("taka.line_marks").toggle()
+      end
+      local lists = require("taka.lists")
+      local row
+      for index, item in ipairs(lists.items()) do
+        seen[item.text] = item.count
+        row = item.text == "Marked lines" and index or row
+      end
+      lists.open()
+      local menu = Snacks.picker.get()[1]
+      menu.list:view(row)
+      menu:action("confirm")
+      vim.wait(2000, function()
+        local list = Snacks.picker.get()[1]
+        return list and list.title == "Marked lines" and list:count() == 2
+      end, 20)
+      local list = Snacks.picker.get()[1]
+      seen.title = list and list.title
+      seen.rows = list
+        and vim.tbl_map(function(item)
+          return item.pos[1] .. " " .. item.line
+        end, list:items())
+    end)
+    for _, picker in ipairs(Snacks.picker.get()) do
+      picker:close()
+    end
+    reset_editor()
+    expect(ok, tostring(err))
+    expect(seen["Marked lines"] == "2", "counted " .. vim.inspect(seen["Marked lines"]))
+    expect(seen.title == "Marked lines", "opened " .. tostring(seen.title))
+    expect(vim.deep_equal(seen.rows, { "1 int a;", "3 int c;" }), "rows " .. vim.inspect(seen.rows))
+  end)
+
+  -- The menu is itself the picker closed last, and it came back in place of
+  -- the search made before it.
+  check("lists: the last search opened again is the one before the menu", function()
+    local dir = temp_dir()
+    write(dir .. "/a.c", { "int a;" })
+    local seen = {}
+    local ok, err = pcall(function()
+      Snacks.picker.files({ cwd = dir, pattern = "a.c" }):close()
+      vim.wait(200)
+      local lists = require("taka.lists")
+      local row
+      for index, item in ipairs(lists.items()) do
+        row = item.text:find("^Last search") and index or row
+      end
+      lists.open()
+      local menu = Snacks.picker.get()[1]
+      menu.list:view(row)
+      menu:action("confirm")
+      vim.wait(2000, function()
+        local picker = Snacks.picker.get()[1]
+        return picker ~= nil and picker ~= menu
+      end, 20)
+      local picker = Snacks.picker.get()[1]
+      seen = { picker and picker.opts.source, picker and picker.input:get() }
+    end)
+    for _, picker in ipairs(Snacks.picker.get()) do
+      picker:close()
+    end
+    reset_editor()
+    expect(ok, tostring(err))
+    expect(vim.deep_equal(seen, { "files", "a.c" }), "opened " .. vim.inspect(seen))
+  end)
 end
