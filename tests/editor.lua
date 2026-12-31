@@ -832,7 +832,12 @@ return function(T)
     local cmdheight = vim.o.cmdheight
     local seen = {}
     local ok, err = pcall(function()
-      local term = Snacks.terminal.open(nil, { cwd = vim.fn.getcwd() })
+      -- Not the shell: started with nothing on its input, the checks give the
+      -- shell none either, and it ends at once. Neovim on Windows crashes when
+      -- a terminal's program ends with a resize of its window still to be
+      -- passed on.
+      local lasting = { "ping", "-n", "60", "127.0.0.1" }
+      local term = Snacks.terminal.open(nil, { cwd = vim.fn.getcwd(), shell = lasting })
       seen.right = vim.api.nvim_win_get_position(term.win)[2] > 0
         and vim.api.nvim_win_get_height(term.win) > vim.o.lines / 2
       seen.first = vim.api.nvim_win_get_width(term.win)
